@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Request, Form, HTTPException, status
+from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -12,8 +12,8 @@ templates = Jinja2Templates(directory="templates")
 
 
 class MensajeNuevo(BaseModel):
-    autor: str = Field(min_length=2, max_length=50)
-    texto: str = Field(min_length=1, max_length=500)
+    autor: str = Field(min_length=2, max_length=30)
+    texto: str = Field(min_length=1, max_length=280)
 
 
 def leer_mensaje(con, mensaje_id):
@@ -95,13 +95,13 @@ def publicar_mensaje(
     autor = autor.strip()
     texto = texto.strip()
 
-    if len(autor) < 2 or len(autor) > 50 or len(texto) < 1 or len(texto) > 500:
+    if not 2 <= len(autor) <= 30 or not 1 <= len(texto) <= 280:
         return templates.TemplateResponse(
             request=request,
             name="index.html",
             context={
                 "mensajes": construir_muro(),
-                "error": "Comprueba el nombre (2-50 caracteres) y el mensaje (1-500 caracteres).",
+                "error": "Comprueba el nombre (2-30 caracteres) y el mensaje (1-280 caracteres).",
                 "autor": autor,
                 "texto": texto
             },
@@ -177,7 +177,7 @@ def dar_retuit(mensaje_id: int, nombre: str = Form("")):
         original_id = mensaje["retuit_de"] or mensaje["id"]
         original = leer_mensaje(con, original_id)
 
-        quien = nombre.strip()[:50] or "Alguien"
+        quien = nombre.strip()[:30] or "Alguien"
 
         con.execute(
             "UPDATE mensajes SET retuits = retuits + 1 WHERE id = ?",
@@ -230,7 +230,7 @@ def crear_mensaje(nuevo: MensajeNuevo):
     autor = nuevo.autor.strip()
     texto = nuevo.texto.strip()
 
-    if len(autor) < 2 or len(autor) > 50 or not texto or len(texto) > 500:
+    if not 2 <= len(autor) <= 30 or not 1 <= len(texto) <= 280:
         raise HTTPException(
             status_code=422,
             detail="El nombre o el contenido no son válidos"
