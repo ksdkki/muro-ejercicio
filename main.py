@@ -1,4 +1,6 @@
 
+from datetime import datetime
+
 from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -9,6 +11,23 @@ from db import conectar, crear_tablas
 
 app = FastAPI(title="Muro de mensajes")
 templates = Jinja2Templates(directory="templates")
+
+
+# Filtro personalizado para mostrar las fechas
+def fecha(texto):
+    """Convierte una fecha al formato DD/MM/AAAA HH:MM."""
+    return datetime.fromisoformat(texto).strftime("%d/%m/%Y %H:%M")
+
+
+templates.env.filters["fecha"] = fecha
+
+
+# Órdenes permitidos para ordenar los mensajes
+ORDENES = {
+    "nuevos": "id DESC",
+    "antiguos": "id ASC",
+    "gustan": "megusta - nomegusta DESC, id DESC"
+}
 
 
 class MensajeNuevo(BaseModel):
@@ -31,13 +50,35 @@ def leer_mensaje(con, mensaje_id):
     return fila
 
 
-def construir_muro() -> list[dict]:
+def construir_muro(q="", orden="nuevos"):
+    busqueda = q.strip()
+
+    if orden not in ORDENES:
+        orden = "nuevos"
+
+    consulta = "SELECT * FROM mensajes"
+    parametros = []
+
+    if busqueda:
+        consulta += " WHERE autor LIKE ? OR texto LIKE ?"
+        parametros.extend([
+            f"%{busqueda}%",
+            f"%{busqueda}%"
+        ])
+
+    consulta += f" ORDER BY {ORDENES[orden]}"
+
     with conectar() as con:
         mensajes = con.execute(
-            "SELECT * FROM mensajes ORDER BY id DESC"
+            consulta,
+            parametros
         ).fetchall()
 
-        por_id = {m["id"]: dict(m) for m in mensajes}
+        por_id = {
+            m["id"]: dict(m)
+            for m in mensajes
+        }
+
         muro = []
 
         for m in mensajes:
@@ -48,7 +89,15 @@ def construir_muro() -> list[dict]:
                 original = por_id.get(retuit_de)
 
                 if original is None:
-                    continue
+                    fila_original = con.execute(
+                        "SELECT * FROM mensajes WHERE id = ?",
+                        (retuit_de,)
+                    ).fetchone()
+
+                    if fila_original is None:
+                        continue
+
+                    original = dict(fila_original)
 
                 muro.append({
                     "id": mensaje["id"],
@@ -75,47 +124,22 @@ def iniciar():
 
 
 @app.get("/", response_class=HTMLResponse)
-def inicio(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "mensajes": construir_muro(),
-            "error": None
-        }
-    )
-
-
-@app.get("/buscar", response_class=HTMLResponse)
-def buscar_mensajes(request: Request, q: str = ""):
-    busqueda = q.strip()
-
-    with conectar() as con:
-        mensajes = con.execute(
-            """
-            SELECT * FROM mensajes
-            WHERE autor LIKE ? OR texto LIKE ?
-            ORDER BY id DESC
-            """,
-            (f"%{busqueda}%", f"%{busqueda}%")
-        ).fetchall()
+def inicio(
+    request: Request,
+    q: str = "",
+    orden: str = "nuevos"
+):
+    if orden not in ORDENES:
+        orden = "nuevos"
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
-            "mensajes": [
-                {
-                    "id": m["id"],
-                    "es_retuit": False,
-                    "retuiteado_por": None,
-                    "fecha_retuit": None,
-                    "original": dict(m)
-                }
-                for m in mensajes
-            ],
+            "mensajes": construir_muro(q, orden),
             "error": None,
-            "busqueda": busqueda
+            "busqueda": q.strip(),
+            "orden": orden
         }
     )
 
@@ -137,7 +161,9 @@ def publicar_mensaje(
                 "mensajes": construir_muro(),
                 "error": "Comprueba el nombre (2-30 caracteres) y el mensaje (1-280 caracteres).",
                 "autor": autor,
-                "texto": texto
+                "texto": texto,
+                "busqueda": "",
+                "orden": "nuevos"
             },
             status_code=400
         )

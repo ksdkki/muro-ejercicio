@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Mensaje #{{ mensaje.id }} - Muro de mensajes{% endblock %}
@@ -5,7 +6,7 @@
 {% block content %}
     <article class="card message-layout">
         <div class="vote-actions">
-            <form action="/mensajes/{{ mensaje.id }}/like" method="post">
+            <form action="/mensajes/{{ mensaje.id }}/me-gusta" method="post">
                 <button type="submit" class="btn-like">
                     Me gusta ({{ mensaje.megusta or 0 }})
                 </button>
@@ -16,7 +17,7 @@
                     type="text"
                     name="nombre"
                     placeholder="Tu nombre..."
-                    maxlength="50"
+                    maxlength="30"
                     class="input-retuit"
                 >
                 <button type="submit" class="btn-retuit">
@@ -24,7 +25,7 @@
                 </button>
             </form>
 
-            <form action="/mensajes/{{ mensaje.id }}/dislike" method="post">
+            <form action="/mensajes/{{ mensaje.id }}/no-me-gusta" method="post">
                 <button type="submit" class="btn-dislike">
                     No me gusta ({{ mensaje.nomegusta or 0 }})
                 </button>
@@ -40,14 +41,18 @@
             <p class="message-body">{{ mensaje.texto }}</p>
 
             <div class="message-footer">
-                <small>Publicado: {{ mensaje.creado }}</small>
+                <small>Publicado: {{ mensaje.creado|fecha }}</small>
 
                 <form action="/mensajes/{{ mensaje.id }}/borrar" method="post">
-                    <button type="submit" class="btn-danger">Borrar mensaje</button>
+                    <button type="submit" class="btn-danger">
+                        Borrar mensaje
+                    </button>
                 </form>
             </div>
         </div>
     </article>
 
-    <p><a href="/" class="back-link">← Volver al muro</a></p>
+    <p>
+        <a href="/" class="back-link">← Volver al muro</a>
+    </p>
 {% endblock %}

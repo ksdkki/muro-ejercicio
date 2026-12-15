@@ -1,0 +1,62 @@
+
+{% macro tarjeta(item) %}
+    {% set orig = item.original %}
+
+    <li class="message-item {% if item.es_retuit %}is-retweet{% endif %}">
+        {% if item.es_retuit %}
+            <div class="retweet-banner">
+                Retuiteado por {{ item.retuiteado_por }} · {{ item.fecha_retuit|fecha }}
+            </div>
+        {% endif %}
+
+        <article class="message-layout">
+            <div class="vote-actions">
+                <form action="/mensajes/{{ orig.id }}/me-gusta" method="post">
+                    <button type="submit" class="btn-like">
+                        Me gusta ({{ orig.megusta or 0 }})
+                    </button>
+                </form>
+
+                <form action="/mensajes/{{ orig.id }}/retuit" method="post" class="retuit-box">
+                    <input
+                        type="text"
+                        name="nombre"
+                        placeholder="Tu nombre..."
+                        maxlength="30"
+                        class="input-retuit"
+                    >
+                    <button type="submit" class="btn-retuit">
+                        Retuit ({{ orig.retuits or 0 }})
+                    </button>
+                </form>
+
+                <form action="/mensajes/{{ orig.id }}/no-me-gusta" method="post">
+                    <button type="submit" class="btn-dislike">
+                        No me gusta ({{ orig.nomegusta or 0 }})
+                    </button>
+                </form>
+            </div>
+
+            <div class="message-content">
+                <div class="message-header">
+                    <h3>
+                        <a href="/mensajes/{{ orig.id }}">{{ orig.autor }}</a>
+                    </h3>
+                    <small>#{{ orig.id }}</small>
+                </div>
+
+                <p class="message-body">{{ orig.texto }}</p>
+
+                <div class="message-footer">
+                    <small>Publicado: {{ orig.creado|fecha }}</small>
+
+                    <form action="/mensajes/{{ item.id }}/borrar" method="post">
+                        <button type="submit" class="btn-danger">
+                            {% if item.es_retuit %}Quitar retuit{% else %}Borrar{% endif %}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </article>
+    </li>
+{% endmacro %}
