@@ -6,42 +6,65 @@
         {% if item.es_retuit %}
             <p class="retweet-banner">
                 🔁 {{ item.retuiteado_por }} ha compartido este mensaje
-                · {{ item.fecha_retuit|fecha }}
+                <span>· {{ item.fecha_retuit|fecha }}</span>
             </p>
         {% endif %}
 
-        <p><strong>{{ orig.autor }}</strong></p>
+        <div class="mensaje-autor">
+            <div class="avatar">
+                {{ orig.autor[0]|upper if orig.autor else '?' }}
+            </div>
 
-        <p>{{ orig.texto }}</p>
-
-        <div class="vote-actions">
-            <form method="post" action="/mensajes/{{ orig.id }}/me-gusta">
-                <button>👍 {{ orig.megusta }}</button>
-            </form>
-
-            <form method="post" action="/mensajes/{{ orig.id }}/no-me-gusta">
-                <button>👎 {{ orig.nomegusta }}</button>
-            </form>
-
-            <form method="post" action="/mensajes/{{ orig.id }}/retuit">
-                <input name="autor" placeholder="Tu nombre" required maxlength="30">
-                <button>🔁 Retuit ({{ orig.retuits }})</button>
-            </form>
+            <div>
+                <strong>{{ orig.autor }}</strong>
+                <small>{{ orig.creado|fecha }}</small>
+            </div>
         </div>
 
-        <p>
-            <a href="/mensajes/{{ orig.id }}">Ver mensaje</a>
-            <small>· {{ orig.creado|fecha }} · 💬 {{ item.n_comentarios }}</small>
-        </p>
+        <p class="mensaje-texto">{{ orig.texto }}</p>
 
-        {% if item.es_retuit %}
-            <form method="post" action="/mensajes/{{ item.id }}/borrar">
-                <button>Eliminar retuit</button>
-            </form>
-        {% else %}
-            <form method="post" action="/mensajes/{{ orig.id }}/borrar">
-                <button>Eliminar mensaje</button>
-            </form>
-        {% endif %}
+        <div class="acciones-mensaje">
+            <div class="vote-actions">
+                <form method="post" action="/mensajes/{{ orig.id }}/me-gusta">
+                    <button type="submit" class="btn-like">
+                        👍 {{ orig.megusta }}
+                    </button>
+                </form>
+
+                <form method="post" action="/mensajes/{{ orig.id }}/no-me-gusta">
+                    <button type="submit" class="btn-dislike">
+                        👎 {{ orig.nomegusta }}
+                    </button>
+                </form>
+
+                <form method="post" action="/mensajes/{{ orig.id }}/retuit" class="form-retuit">
+                    <input
+                        name="autor"
+                        placeholder="Tu nombre"
+                        required
+                        maxlength="30"
+                    >
+                    <button type="submit" class="btn-retuit">
+                        🔁 Retuit ({{ orig.retuits }})
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="mensaje-pie">
+            <a href="/mensajes/{{ orig.id }}" class="ver-mensaje">
+                Ver mensaje · 💬 {{ item.n_comentarios }}
+            </a>
+
+            {% if item.es_retuit %}
+                <form method="post" action="/mensajes/{{ item.id }}/borrar">
+                    <button type="submit" class="btn-danger">Eliminar retuit</button>
+                </form>
+            {% else %}
+                <form method="post" action="/mensajes/{{ orig.id }}/borrar">
+                    <button type="submit" class="btn-danger">Eliminar mensaje</button>
+                </form>
+            {% endif %}
+        </div>
     </article>
 {% endmacro %}
