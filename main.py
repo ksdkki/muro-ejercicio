@@ -171,13 +171,22 @@ def no_me_gusta(mensaje_id: int):
 
 @app.post("/mensajes/{mensaje_id}/retuit")
 def dar_retuit(mensaje_id: int, nombre: str = Form("")):
+    quien = nombre.strip()
+
+    if not quien:
+        quien = "Alguien"
+
+    if len(quien) > 30:
+        raise HTTPException(
+            status_code=400,
+            detail="El nombre no puede superar los 30 caracteres"
+        )
+
     with conectar() as con:
         mensaje = leer_mensaje(con, mensaje_id)
 
         original_id = mensaje["retuit_de"] or mensaje["id"]
         original = leer_mensaje(con, original_id)
-
-        quien = nombre.strip()[:30] or "Alguien"
 
         con.execute(
             "UPDATE mensajes SET retuits = retuits + 1 WHERE id = ?",
