@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Muro de mensajes{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #f3f5f8;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --danger-bg: #fef2f2;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 1.75rem;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.9rem;
+            letter-spacing: -0.02em;
+        }
+
+        header h1 a {
+            color: var(--text);
+            text-decoration: none;
+        }
+
+        header h1 a:hover { color: var(--primary); }
+
+        h2 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            margin-bottom: 1.5rem;
+        }
+
+        .error-alert {
+            color: #b91c1c;
+            background-color: var(--danger-bg);
+            border: 1px solid #fecaca;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .form-group { margin-bottom: 1rem; }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.35rem;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 0.65rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        textarea {
+            min-height: 95px;
+            resize: vertical;
+        }
+
+        button {
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            transition: background-color 0.15s, transform 0.05s;
+        }
+
+        button:active { transform: translateY(1px); }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: #ffffff;
+            padding: 0.65rem 1.25rem;
+            font-size: 0.95rem;
+        }
+
+        .btn-primary:hover { background-color: var(--primary-hover); }
+
+        .btn-danger {
+            background-color: transparent;
+            color: var(--danger);
+            border: 1px solid #fecaca;
+            padding: 0.35rem 0.75rem;
+            font-size: 0.82rem;
+        }
+
+        .btn-danger:hover { background-color: var(--danger-bg); }
+
+        .vote-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            width: 128px;
+            flex-shrink: 0;
+        }
+
+        .vote-actions button { width: 100%; text-align: center; }
+
+        .btn-like {
+            background-color: transparent;
+            color: var(--primary);
+            border: 1px solid #bfdbfe;
+            padding: 0.35rem 0.65rem;
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        .btn-like:hover { background-color: #eff6ff; }
+
+        .retuit-box {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 0.3rem;
+        }
+
+        .retuit-box .input-retuit {
+            width: 100%;
+            padding: 0.25rem 0.45rem;
+            font-size: 0.76rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+        }
+
+        .btn-retuit {
+            background-color: transparent;
+            color: var(--success);
+            border: 1px solid #bbf7d0;
+            padding: 0.32rem 0.65rem;
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        .btn-retuit:hover { background-color: #f0fdf4; }
+
+        .btn-dislike {
+            background-color: transparent;
+            color: var(--muted);
+            border: 1px solid #cbd5e1;
+            padding: 0.35rem 0.65rem;
+            font-size: 0.82rem;
+            white-space: nowrap;
+        }
+
+        .btn-dislike:hover {
+            background-color: #f1f5f9;
+            color: var(--text);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 0.75rem;
+        }
+
+        .counter {
+            color: var(--muted);
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin: 0;
+        }
+
+        .message-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .message-item {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+        }
+
+        .message-item.is-retweet { border-left: 4px solid var(--success); }
+
+        .retweet-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--success);
+            background-color: #f0fdf4;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            margin-bottom: 0.65rem;
+        }
+
+        .message-layout {
+            display: flex;
+            gap: 1.1rem;
+            align-items: flex-start;
+        }
+
+        .message-content { flex: 1; min-width: 0; }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .message-header h3, .message-header h2 {
+            margin: 0;
+            font-size: 1.05rem;
+        }
+
+        .message-header h3 a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        .message-header h3 a:hover { text-decoration: underline; }
+
+        .message-body {
+            margin: 0.5rem 0 0.85rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .message-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        small { color: var(--muted); font-size: 0.82rem; }
+
+        .empty-state {
+            text-align: center;
+            color: var(--muted);
+            padding: 2rem 1rem;
+            background: var(--card);
+            border: 1px dashed #cbd5e1;
+            border-radius: 12px;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><a href="/">Muro de mensajes</a></h1>
+        </header>
+
+        <main>
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>
