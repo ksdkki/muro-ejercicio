@@ -86,6 +86,40 @@ def inicio(request: Request):
     )
 
 
+@app.get("/buscar", response_class=HTMLResponse)
+def buscar_mensajes(request: Request, q: str = ""):
+    busqueda = q.strip()
+
+    with conectar() as con:
+        mensajes = con.execute(
+            """
+            SELECT * FROM mensajes
+            WHERE autor LIKE ? OR texto LIKE ?
+            ORDER BY id DESC
+            """,
+            (f"%{busqueda}%", f"%{busqueda}%")
+        ).fetchall()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={
+            "mensajes": [
+                {
+                    "id": m["id"],
+                    "es_retuit": False,
+                    "retuiteado_por": None,
+                    "fecha_retuit": None,
+                    "original": dict(m)
+                }
+                for m in mensajes
+            ],
+            "error": None,
+            "busqueda": busqueda
+        }
+    )
+
+
 @app.post("/")
 def publicar_mensaje(
     request: Request,

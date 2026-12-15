@@ -41,9 +41,34 @@
         </form>
     </section>
 
+    <section class="card">
+        <h2>Buscar mensajes</h2>
+
+        <form action="/buscar" method="get">
+            <div class="form-group">
+                <label for="busqueda">Buscar por autor o contenido</label>
+                <input
+                    type="text"
+                    id="busqueda"
+                    name="q"
+                    placeholder="Escribe lo que quieres buscar..."
+                    value="{{ busqueda or '' }}"
+                >
+            </div>
+
+            <button type="submit" class="btn-primary">Buscar</button>
+            <a href="/" class="btn-primary">Ver todos</a>
+        </form>
+    </section>
+
     <section>
         <div class="section-header">
-            <h2>Mensajes publicados</h2>
+            {% if busqueda %}
+                <h2>Resultados de búsqueda</h2>
+            {% else %}
+                <h2>Mensajes publicados</h2>
+            {% endif %}
+
             <p class="counter">{{ mensajes|length }} mensajes</p>
         </div>
 
@@ -55,7 +80,7 @@
                     <li class="message-item {% if item.es_retuit %}is-retweet{% endif %}">
                         {% if item.es_retuit %}
                             <div class="retweet-banner">
-                                🔁 Retuiteado por {{ item.retuiteado_por }} · {{ item.fecha_retuit }}
+                                Retuiteado por {{ item.retuiteado_por }} · {{ item.fecha_retuit }}
                             </div>
                         {% endif %}
 
@@ -112,7 +137,11 @@
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="empty-state">Todavía no hay mensajes publicados.</p>
+            {% if busqueda %}
+                <p class="empty-state">No se han encontrado mensajes con esa búsqueda.</p>
+            {% else %}
+                <p class="empty-state">Todavía no hay mensajes publicados.</p>
+            {% endif %}
         {% endif %}
     </section>
 {% endblock %}
