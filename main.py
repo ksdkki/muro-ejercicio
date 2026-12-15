@@ -13,7 +13,6 @@ app = FastAPI(title="Muro de mensajes")
 templates = Jinja2Templates(directory="templates")
 
 
-# Filtro personalizado para mostrar las fechas
 def fecha(texto):
     """Convierte una fecha al formato DD/MM/AAAA HH:MM."""
     return datetime.fromisoformat(texto).strftime("%d/%m/%Y %H:%M")
@@ -22,11 +21,10 @@ def fecha(texto):
 templates.env.filters["fecha"] = fecha
 
 
-# Órdenes permitidos para ordenar los mensajes
 ORDENES = {
-    "nuevos": "id DESC",
-    "antiguos": "id ASC",
-    "gustan": "megusta - nomegusta DESC, id DESC"
+    "nuevos": "m.id DESC",
+    "antiguos": "m.id ASC",
+    "gustan": "m.megusta - m.nomegusta DESC, m.id DESC"
 }
 
 
@@ -36,86 +34,79 @@ class MensajeNuevo(BaseModel):
 
 
 def leer_mensaje(con, mensaje_id):
-    fila = con.execute(
+    mensaje = con.execute(
         "SELECT * FROM mensajes WHERE id = ?",
         (mensaje_id,)
     ).fetchone()
 
-    if fila is None:
-        raise HTTPException(
-            status_code=404,
-            detail="No existe ese mensaje"
-        )
+    if mensaje is None:
+        raise HTTPException(status_code=404, detail="Mensaje no encontrado")
 
-    return fila
+    return mensaje
 
 
 def construir_muro(q="", orden="nuevos"):
-    busqueda = q.strip()
-
-    if orden not in ORDENES:
-        orden = "nuevos"
-
-    consulta = "SELECT * FROM mensajes"
-    parametros = []
-
-    if busqueda:
-        consulta += " WHERE autor LIKE ? OR texto LIKE ?"
-        parametros.extend([
-            f"%{busqueda}%",
-            f"%{busqueda}%"
-        ])
-
-    consulta += f" ORDER BY {ORDENES[orden]}"
+    q = q.strip()
+    orden_sql = ORDENES.get(orden, ORDENES["nuevos"])
 
     with conectar() as con:
-        mensajes = con.execute(
-            consulta,
-            parametros
-        ).fetchall()
+        sql = """
+            SELECT m.*, COUNT(c.id) AS n_comentarios
+            FROM mensajes m
+            LEFT JOIN comentarios c ON c.mensaje_id = m.id
+        """
 
-        por_id = {
-            m["id"]: dict(m)
-            for m in mensajes
-        }
+        parametros = []
 
-        muro = []
+        if q:
+            sql += " WHERE m.autor LIKE ? OR m.texto LIKE ?"
+            parametros = [f"%{q}%", f"%{q}%"]
 
-        for m in mensajes:
-            mensaje = dict(m)
-            retuit_de = mensaje["retuit_de"]
+        sql += f"""
+            GROUP BY m.id
+            ORDER BY {orden_sql}
+        """
 
-            if retuit_de is not None:
-                original = por_id.get(retuit_de)
+        filas = con.execute(sql, parametros).fetchall()
+
+        mensajes = []
+
+        for fila in filas:
+            original = fila
+
+            if fila["retuit_de"] is not None:
+                original = con.execute(
+                    "SELECT * FROM mensajes WHERE id = ?",
+                    (fila["retuit_de"],)
+                ).fetchone()
 
                 if original is None:
-                    fila_original = con.execute(
-                        "SELECT * FROM mensajes WHERE id = ?",
-                        (retuit_de,)
-                    ).fetchone()
+                    continue
 
-                    if fila_original is None:
-                        continue
-
-                    original = dict(fila_original)
-
-                muro.append({
-                    "id": mensaje["id"],
+                item = {
+                    "id": fila["id"],
                     "es_retuit": True,
-                    "retuiteado_por": mensaje["autor"],
-                    "fecha_retuit": mensaje["creado"],
-                    "original": original
-                })
+                    "retuiteado_por": fila["autor"],
+                    "fecha_retuit": fila["creado"],
+                    "original": original,
+                    "n_comentarios": con.execute(
+                        "SELECT COUNT(*) FROM comentarios WHERE mensaje_id = ?",
+                        (original["id"],)
+                    ).fetchone()[0]
+                }
             else:
-                muro.append({
-                    "id": mensaje["id"],
+                item = {
+                    "id": fila["id"],
                     "es_retuit": False,
                     "retuiteado_por": None,
                     "fecha_retuit": None,
-                    "original": mensaje
-                })
+                    "original": original,
+                    "n_comentarios": fila["n_comentarios"]
+                }
 
-        return muro
+            mensajes.append(item)
+
+    return mensajes
 
 
 @app.on_event("startup")
@@ -124,18 +115,11 @@ def iniciar():
 
 
 @app.get("/", response_class=HTMLResponse)
-def inicio(
-    request: Request,
-    q: str = "",
-    orden: str = "nuevos"
-):
-    if orden not in ORDENES:
-        orden = "nuevos"
-
+def inicio(request: Request, q: str = "", orden: str = "nuevos"):
     return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
+        request,
+        "index.html",
+        {
             "mensajes": construir_muro(q, orden),
             "error": None,
             "busqueda": q.strip(),
@@ -144,8 +128,8 @@ def inicio(
     )
 
 
-@app.post("/")
-def publicar_mensaje(
+@app.post("/", response_class=HTMLResponse)
+def publicar(
     request: Request,
     autor: str = Form(""),
     texto: str = Form("")
@@ -153,60 +137,101 @@ def publicar_mensaje(
     autor = autor.strip()
     texto = texto.strip()
 
-    if not 2 <= len(autor) <= 30 or not 1 <= len(texto) <= 280:
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={
-                "mensajes": construir_muro(),
-                "error": "Comprueba el nombre (2-30 caracteres) y el mensaje (1-280 caracteres).",
-                "autor": autor,
-                "texto": texto,
-                "busqueda": "",
-                "orden": "nuevos"
-            },
-            status_code=400
-        )
+    if len(autor) < 2 or len(autor) > 30:
+        error = "El autor debe tener entre 2 y 30 caracteres."
+    elif len(texto) < 1 or len(texto) > 280:
+        error = "El mensaje debe tener entre 1 y 280 caracteres."
+    else:
+        with conectar() as con:
+            con.execute(
+                "INSERT INTO mensajes (autor, texto) VALUES (?, ?)",
+                (autor, texto)
+            )
 
-    with conectar() as con:
-        con.execute(
-            "INSERT INTO mensajes (autor, texto) VALUES (?, ?)",
-            (autor, texto)
-        )
+        return RedirectResponse("/", status_code=303)
 
-    return RedirectResponse("/", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "mensajes": construir_muro(),
+            "error": error,
+            "autor": autor,
+            "texto": texto,
+            "busqueda": "",
+            "orden": "nuevos"
+        }
+    )
 
 
 @app.get("/mensajes/{mensaje_id}", response_class=HTMLResponse)
-def ver_mensaje(request: Request, mensaje_id: int):
+def detalle(request: Request, mensaje_id: int):
     with conectar() as con:
-        mensaje = dict(leer_mensaje(con, mensaje_id))
+        mensaje = leer_mensaje(con, mensaje_id)
 
-    if mensaje["retuit_de"] is not None:
-        return RedirectResponse(
-            url=f"/mensajes/{mensaje['retuit_de']}",
-            status_code=303
-        )
+        if mensaje["retuit_de"] is not None:
+            return RedirectResponse(
+                f"/mensajes/{mensaje['retuit_de']}",
+                status_code=303
+            )
+
+        comentarios = con.execute(
+            """
+            SELECT * FROM comentarios
+            WHERE mensaje_id = ?
+            ORDER BY id
+            """,
+            (mensaje_id,)
+        ).fetchall()
 
     return templates.TemplateResponse(
-        request=request,
-        name="mensaje.html",
-        context={"mensaje": mensaje}
+        request,
+        "mensaje.html",
+        {
+            "mensaje": mensaje,
+            "comentarios": comentarios
+        }
+    )
+
+
+@app.post("/mensajes/{mensaje_id}/comentarios")
+def comentar(
+    mensaje_id: int,
+    autor: str = Form(""),
+    texto: str = Form("")
+):
+    autor = autor.strip()
+    texto = texto.strip()
+
+    with conectar() as con:
+        leer_mensaje(con, mensaje_id)
+
+        if autor and texto and len(autor) <= 30 and len(texto) <= 280:
+            con.execute(
+                """
+                INSERT INTO comentarios (mensaje_id, autor, texto)
+                VALUES (?, ?, ?)
+                """,
+                (mensaje_id, autor, texto)
+            )
+
+    return RedirectResponse(
+        f"/mensajes/{mensaje_id}",
+        status_code=303
     )
 
 
 @app.post("/mensajes/{mensaje_id}/me-gusta")
 def me_gusta(mensaje_id: int):
     with conectar() as con:
-        cur = con.execute(
+        mensaje = leer_mensaje(con, mensaje_id)
+
+        if mensaje["retuit_de"] is not None:
+            mensaje_id = mensaje["retuit_de"]
+
+        con.execute(
             "UPDATE mensajes SET megusta = megusta + 1 WHERE id = ?",
             (mensaje_id,)
-        )
-
-    if cur.rowcount == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="No existe ese mensaje"
         )
 
     return RedirectResponse("/", status_code=303)
@@ -215,48 +240,43 @@ def me_gusta(mensaje_id: int):
 @app.post("/mensajes/{mensaje_id}/no-me-gusta")
 def no_me_gusta(mensaje_id: int):
     with conectar() as con:
-        cur = con.execute(
+        mensaje = leer_mensaje(con, mensaje_id)
+
+        if mensaje["retuit_de"] is not None:
+            mensaje_id = mensaje["retuit_de"]
+
+        con.execute(
             "UPDATE mensajes SET nomegusta = nomegusta + 1 WHERE id = ?",
             (mensaje_id,)
-        )
-
-    if cur.rowcount == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="No existe ese mensaje"
         )
 
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/mensajes/{mensaje_id}/retuit")
-def dar_retuit(mensaje_id: int, nombre: str = Form("")):
-    quien = nombre.strip()
-
-    if not quien:
-        quien = "Alguien"
-
-    if len(quien) > 30:
-        raise HTTPException(
-            status_code=400,
-            detail="El nombre no puede superar los 30 caracteres"
-        )
+def retuit(mensaje_id: int, autor: str = Form("")):
+    autor = autor.strip()
 
     with conectar() as con:
         mensaje = leer_mensaje(con, mensaje_id)
 
-        original_id = mensaje["retuit_de"] or mensaje["id"]
-        original = leer_mensaje(con, original_id)
+        if mensaje["retuit_de"] is not None:
+            mensaje_id = mensaje["retuit_de"]
+            leer_mensaje(con, mensaje_id)
 
-        con.execute(
-            "UPDATE mensajes SET retuits = retuits + 1 WHERE id = ?",
-            (original_id,)
-        )
+        if autor and len(autor) <= 30:
+            con.execute(
+                "UPDATE mensajes SET retuits = retuits + 1 WHERE id = ?",
+                (mensaje_id,)
+            )
 
-        con.execute(
-            "INSERT INTO mensajes (autor, texto, retuit_de) VALUES (?, ?, ?)",
-            (quien, original["texto"], original_id)
-        )
+            con.execute(
+                """
+                INSERT INTO mensajes (autor, texto, retuit_de)
+                VALUES (?, '', ?)
+                """,
+                (autor, mensaje_id)
+            )
 
     return RedirectResponse("/", status_code=303)
 
@@ -264,51 +284,60 @@ def dar_retuit(mensaje_id: int, nombre: str = Form("")):
 @app.post("/mensajes/{mensaje_id}/borrar")
 def borrar(mensaje_id: int):
     with conectar() as con:
-        cur = con.execute(
-            "DELETE FROM mensajes WHERE id = ?",
-            (mensaje_id,)
-        )
+        mensaje = leer_mensaje(con, mensaje_id)
 
-    if cur.rowcount == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="No existe ese mensaje"
-        )
+        if mensaje["retuit_de"] is not None:
+            con.execute(
+                "DELETE FROM mensajes WHERE id = ?",
+                (mensaje_id,)
+            )
+
+            con.execute(
+                """
+                UPDATE mensajes
+                SET retuits = CASE
+                    WHEN retuits > 0 THEN retuits - 1
+                    ELSE 0
+                END
+                WHERE id = ?
+                """,
+                (mensaje["retuit_de"],)
+            )
+        else:
+            con.execute(
+                "DELETE FROM mensajes WHERE id = ?",
+                (mensaje_id,)
+            )
 
     return RedirectResponse("/", status_code=303)
 
 
 @app.get("/api/mensajes")
-def listar_mensajes():
+def api_mensajes():
     with conectar() as con:
-        filas = con.execute(
-            "SELECT * FROM mensajes ORDER BY id"
+        mensajes = con.execute(
+            "SELECT * FROM mensajes ORDER BY id DESC"
         ).fetchall()
 
-    return [dict(f) for f in filas]
+    return [dict(m) for m in mensajes]
 
 
 @app.get("/api/mensajes/{mensaje_id}")
-def obtener_mensaje(mensaje_id: int):
+def api_mensaje(mensaje_id: int):
     with conectar() as con:
-        return dict(leer_mensaje(con, mensaje_id))
+        mensaje = leer_mensaje(con, mensaje_id)
+
+    return dict(mensaje)
 
 
-@app.post("/api/mensajes", status_code=201)
-def crear_mensaje(nuevo: MensajeNuevo):
-    autor = nuevo.autor.strip()
-    texto = nuevo.texto.strip()
-
-    if not 2 <= len(autor) <= 30 or not 1 <= len(texto) <= 280:
-        raise HTTPException(
-            status_code=422,
-            detail="El nombre o el contenido no son válidos"
-        )
-
+@app.post("/api/mensajes")
+def api_publicar(mensaje: MensajeNuevo):
     with conectar() as con:
-        cur = con.execute(
+        cursor = con.execute(
             "INSERT INTO mensajes (autor, texto) VALUES (?, ?)",
-            (autor, texto)
+            (mensaje.autor, mensaje.texto)
         )
 
-        return dict(leer_mensaje(con, cur.lastrowid))
+        mensaje_id = cursor.lastrowid
+
+    return {"id": mensaje_id, "mensaje": "Mensaje creado"}

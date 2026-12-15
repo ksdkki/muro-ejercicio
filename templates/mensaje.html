@@ -1,58 +1,62 @@
 
 {% extends "base.html" %}
 
-{% block title %}Mensaje #{{ mensaje.id }} - Muro de mensajes{% endblock %}
-
 {% block content %}
-    <article class="card message-layout">
-        <div class="vote-actions">
-            <form action="/mensajes/{{ mensaje.id }}/me-gusta" method="post">
-                <button type="submit" class="btn-like">
-                    Me gusta ({{ mensaje.megusta or 0 }})
-                </button>
-            </form>
 
-            <form action="/mensajes/{{ mensaje.id }}/retuit" method="post" class="retuit-box">
-                <input
-                    type="text"
-                    name="nombre"
-                    placeholder="Tu nombre..."
-                    maxlength="30"
-                    class="input-retuit"
-                >
-                <button type="submit" class="btn-retuit">
-                    Retuit ({{ mensaje.retuits or 0 }})
-                </button>
-            </form>
+<h1>Mensaje #{{ mensaje.id }}</h1>
 
-            <form action="/mensajes/{{ mensaje.id }}/no-me-gusta" method="post">
-                <button type="submit" class="btn-dislike">
-                    No me gusta ({{ mensaje.nomegusta or 0 }})
-                </button>
-            </form>
-        </div>
+<article class="mensaje-item">
+    <p><strong>{{ mensaje.autor }}</strong></p>
 
-        <div class="message-content">
-            <div class="message-header">
-                <h2>{{ mensaje.autor }}</h2>
-                <small>ID: {{ mensaje.id }}</small>
-            </div>
-
-            <p class="message-body">{{ mensaje.texto }}</p>
-
-            <div class="message-footer">
-                <small>Publicado: {{ mensaje.creado|fecha }}</small>
-
-                <form action="/mensajes/{{ mensaje.id }}/borrar" method="post">
-                    <button type="submit" class="btn-danger">
-                        Borrar mensaje
-                    </button>
-                </form>
-            </div>
-        </div>
-    </article>
+    <p>{{ mensaje.texto }}</p>
 
     <p>
-        <a href="/" class="back-link">← Volver al muro</a>
+        👍 {{ mensaje.megusta }}
+        · 👎 {{ mensaje.nomegusta }}
+        · 🔁 {{ mensaje.retuits }}
     </p>
+
+    <small>{{ mensaje.creado|fecha }}</small>
+</article>
+
+<hr>
+
+<h2>Comentarios ({{ comentarios|length }})</h2>
+
+<ul>
+    {% for c in comentarios %}
+        <li>
+            <strong>{{ c.autor }}</strong>:
+            {{ c.texto }}
+            <small>· {{ c.creado|fecha }}</small>
+        </li>
+    {% else %}
+        <li>Nadie ha comentado todavía.</li>
+    {% endfor %}
+</ul>
+
+<h2>Añadir comentario</h2>
+
+<form method="post" action="/mensajes/{{ mensaje.id }}/comentarios">
+    <input
+        name="autor"
+        placeholder="Tu nombre"
+        maxlength="30"
+        required
+    >
+
+    <textarea
+        name="texto"
+        placeholder="Tu comentario"
+        maxlength="280"
+        required
+    ></textarea>
+
+    <button>Comentar</button>
+</form>
+
+<hr>
+
+<a href="/">Volver al muro</a>
+
 {% endblock %}

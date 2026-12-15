@@ -1,117 +1,69 @@
 
 {% extends "base.html" %}
-
 {% from "_macros.html" import tarjeta %}
 
-{% block title %}Muro de mensajes{% endblock %}
-
 {% block content %}
-    <section class="card">
-        <h2>Publicar un mensaje</h2>
 
-        {% if error %}
-            <p class="error-alert">{{ error }}</p>
-        {% endif %}
+<h1>Muro de mensajes</h1>
 
-        <form action="/" method="post">
-            <div class="form-group">
-                <label for="autor">Nombre</label>
-                <input
-                    type="text"
-                    id="autor"
-                    name="autor"
-                    placeholder="Tu nombre..."
-                    value="{{ autor or '' }}"
-                    minlength="2"
-                    maxlength="30"
-                    required
-                >
-            </div>
+<h2>Publicar mensaje</h2>
 
-            <div class="form-group">
-                <label for="texto">Mensaje</label>
-                <textarea
-                    id="texto"
-                    name="texto"
-                    placeholder="Escribe algo en el muro..."
-                    maxlength="280"
-                    required
-                >{{ texto or '' }}</textarea>
-            </div>
+{% if error %}
+    <p>{{ error }}</p>
+{% endif %}
 
-            <button type="submit" class="btn-primary">Publicar mensaje</button>
-        </form>
-    </section>
+<form method="post" action="/">
+    <input
+        name="autor"
+        placeholder="Tu nombre"
+        maxlength="30"
+        required
+        value="{{ autor|default('') }}"
+    >
 
-    <section class="card">
-        <h2>Buscar mensajes</h2>
+    <textarea
+        name="texto"
+        placeholder="Escribe tu mensaje"
+        maxlength="280"
+        required
+    >{{ texto|default('') }}</textarea>
 
-        <form action="/" method="get">
-            <input type="hidden" name="orden" value="{{ orden or 'nuevos' }}">
+    <button>Publicar</button>
+</form>
 
-            <div class="form-group">
-                <label for="busqueda">Buscar por autor o contenido</label>
-                <input
-                    type="text"
-                    id="busqueda"
-                    name="q"
-                    placeholder="Escribe lo que quieres buscar..."
-                    value="{{ busqueda or '' }}"
-                >
-            </div>
+<hr>
 
-            <button type="submit" class="btn-primary">Buscar</button>
-            <a href="/" class="btn-primary">Ver todos</a>
-        </form>
-    </section>
+<h2>Buscar mensajes</h2>
 
-    <section>
-        <div class="section-header">
-            {% if busqueda %}
-                <h2>Resultados de búsqueda</h2>
-            {% else %}
-                <h2>Mensajes publicados</h2>
-            {% endif %}
+<form method="get" action="/">
+    <input type="hidden" name="orden" value="{{ orden|default('nuevos') }}">
 
-            <p class="counter">{{ mensajes|length }} mensajes</p>
-        </div>
+    <input
+        type="text"
+        name="q"
+        placeholder="Buscar..."
+        value="{{ busqueda|default('') }}"
+    >
 
-        <section class="card">
-            <strong>Ordenar mensajes:</strong>
+    <button>Buscar</button>
+</form>
 
-            <a href="/?orden=nuevos{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
-                Más nuevos
-            </a>
+<h2>Ordenar mensajes</h2>
 
-            |
+<p>
+    <a href="/?orden=nuevos&q={{ busqueda|default('')|urlencode }}">Más nuevos</a> |
+    <a href="/?orden=antiguos&q={{ busqueda|default('')|urlencode }}">Más antiguos</a> |
+    <a href="/?orden=gustan&q={{ busqueda|default('')|urlencode }}">Más populares</a>
+</p>
 
-            <a href="/?orden=antiguos{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
-                Más antiguos
-            </a>
+<hr>
 
-            |
+<h2>Mensajes</h2>
 
-            <a href="/?orden=gustan{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
-                Más populares
-            </a>
-        </section>
+{% for item in mensajes %}
+    {{ tarjeta(item) }}
+{% else %}
+    <p>No hay mensajes todavía.</p>
+{% endfor %}
 
-        {% if mensajes %}
-            <ul class="message-list">
-                {% for item in mensajes %}
-                    {{ tarjeta(item) }}
-                {% endfor %}
-            </ul>
-        {% else %}
-            {% if busqueda %}
-                <p class="empty-state">
-                    No se han encontrado mensajes con esa búsqueda.
-                </p>
-            {% else %}
-                <p class="empty-state">
-                    Todavía no hay mensajes publicados.
-                </p>
-            {% endif %}
-        {% endif %}
-    </section>
 {% endblock %}

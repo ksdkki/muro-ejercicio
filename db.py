@@ -7,6 +7,7 @@ ARCHIVO = "muro.db"
 def conectar():
     con = sqlite3.connect(ARCHIVO)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
     return con
 
 
@@ -23,6 +24,16 @@ def crear_tablas():
                 retuit_de INTEGER DEFAULT NULL,
                 creado TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
                 FOREIGN KEY (retuit_de) REFERENCES mensajes(id)
+            )
+        """)
+
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS comentarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mensaje_id INTEGER NOT NULL REFERENCES mensajes(id) ON DELETE CASCADE,
+                autor TEXT NOT NULL,
+                texto TEXT NOT NULL,
+                creado TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             )
         """)
 
